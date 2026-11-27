@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>STOCH-EPIC | Stochastic Dengue Laboratory</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="eyebrow">INTERACTIVE MATHEMATICAL MODELLING LAB</div>
+    <h1>STOCH-EPIC</h1>
+    <p>Stochastic host–vector model for dengue transmission</p>
+    <span class="tag">Undergraduate SDE project · Euler–Maruyama · Monte Carlo</span>
+  </header>
+
+  <main>
+    <section class="notice">
+      <strong>Research prototype:</strong> This simulator uses illustrative parameters, not calibrated Indian dengue data.
+      It is for mathematical learning and scenario exploration, not clinical or public-health forecasting.
+    </section>
+
+    <section class="panel">
+      <h2>1. Set up the epidemic</h2>
+      <div class="controls">
+        <label>Human population (Nₕ)
+          <input id="Nh" type="number" min="100" max="10000000" step="100" value="10000">
+        </label>
+        <label>Initial infectious humans
+          <input id="Ih0" type="number" min="1" max="1000" value="10">
+        </label>
+        <label>Initial infectious mosquitoes
+          <input id="Iv0" type="number" min="1" max="10000" value="20">
+        </label>
+        <label>Initial mosquito population (Nᵥ)
+          <input id="Nv" type="number" min="100" max="10000000" step="100" value="20000">
+        </label>
+        <label>Biting rate a (bites/mosquito/day)
+          <input id="a" type="number" min="0.01" max="5" step="0.01" value="0.5">
+        </label>
+        <label>Transmission probability mosquito → human
+          <input id="bhv" type="number" min="0.01" max="1" step="0.01" value="0.30">
+        </label>
+        <label>Transmission probability human → mosquito
+          <input id="bvh" type="number" min="0.01" max="1" step="0.01" value="0.30">
+        </label>
+        <label>Human incubation rate κₕ (per day)
+          <input id="kh" type="number" min="0.01" max="1" step="0.01" value="0.20">
+        </label>
+        <label>Mosquito incubation rate κᵥ (per day)
+          <input id="kv" type="number" min="0.01" max="1" step="0.01" value="0.10">
+        </label>
+        <label>Human recovery rate γₕ (per day)
+          <input id="gamma" type="number" min="0.01" max="1" step="0.01" value="0.10">
+        </label>
+        <label>Human natural mortality μₕ (per day)
+          <input id="muh" type="number" min="0" max="0.1" step="0.0001" value="0.00004">
+        </label>
+        <label>Mosquito mortality μᵥ (per day)
+          <input id="muv" type="number" min="0.001" max="1" step="0.001" value="0.10">
+        </label>
+        <label>Transmission noise intensity (σ)
+          <input id="sigma" type="number" min="0" max="3" step="0.05" value="0.5">
+        </label>
+        <label>Seasonal mosquito recruitment amplitude (η)
+          <input id="eta" type="number" min="0" max="0.9" step="0.05" value="0.25">
+        </label>
+        <label>Simulation duration (days)
+          <input id="days" type="number" min="30" max="730" step="10" value="180">
+        </label>
+        <label>Time step Δt (days)
+          <select id="dt"><option value="0.1">0.1</option><option value="0.05" selected>0.05</option><option value="0.02">0.02</option></select>
+        </label>
+        <label>Random seed
+          <input id="seed" type="number" min="1" max="99999999" value="2026">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="runBtn">Run one stochastic trajectory</button>
+        <button id="mcBtn" class="secondary">Run 100 Monte Carlo paths</button>
+        <button id="resetBtn" class="ghost">Restore defaults</button>
+      </div>
+      <p id="status" class="status" aria-live="polite">Ready. Adjust parameters and run a simulation.</p>
+    </section>
+
+    <section class="metrics">
+      <article class="metric"><span>Peak infectious humans</span><strong id="peakI">—</strong></article>
+      <article class="metric"><span>Day of peak</span><strong id="peakDay">—</strong></article>
+      <article class="metric"><span>Peak infectious mosquitoes</span><strong id="peakV">—</strong></article>
+      <article class="metric"><span>Final recovered humans</span><strong id="finalR">—</strong></article>
+    </section>
+
+    <section class="panel">
+      <h2>2. Human epidemic trajectory</h2>
+      <canvas id="humanChart"></canvas>
+      <p class="hint">Sₕ: susceptible · Eₕ: exposed · Iₕ: infectious · Rₕ: recovered. Curves are simulated values.</p>
+    </section>
+
+    <section class="panel">
+      <h2>3. Mosquito population trajectory</h2>
+      <canvas id="mosquitoChart"></canvas>
+      <p class="hint">Sᵥ: susceptible · Eᵥ: exposed · Iᵥ: infectious mosquitoes.</p>
+    </section>
+
+    <section class="panel">
+      <h2>4. Monte Carlo uncertainty</h2>
+      <canvas id="mcChart"></canvas>
+      <p class="hint">The chart displays the median infectious-human trajectory and the 10th–90th percentile interval from 100 independent paths.</p>
+      <button id="csvBtn" class="secondary" disabled>Download latest single-path data (CSV)</button>
+    </section>
+
+    <section class="panel theory">
+      <h2>5. Mathematical model used</h2>
+      <p>Human and mosquito populations are divided into susceptible, exposed and infectious classes; humans also have a recovered class. The forces of infection are</p>
+      <div class="equation">λₕ(t) = a bₕᵥ Iᵥ(t) / Nₕ(t), &nbsp;&nbsp; λᵥ(t) = a bᵥₕ Iₕ(t) / Nₕ(t).</div>
+      <p>The deterministic drift terms are</p>
+      <div class="equation">
+        dSₕ = [Λₕ − λₕSₕ − μₕSₕ]dt<br>
+        dEₕ = [λₕSₕ − (κₕ+μₕ)Eₕ]dt<br>
+        dIₕ = [κₕEₕ − (γₕ+μₕ)Iₕ]dt<br>
+        dRₕ = [γₕIₕ − μₕRₕ]dt
+      </div>
+      <div class="equation">
+        dSᵥ = [Λᵥ(t) − λᵥSᵥ − μᵥSᵥ]dt<br>
+        dEᵥ = [λᵥSᵥ − (κᵥ+μᵥ)Eᵥ]dt<br>
+        dIᵥ = [κᵥEᵥ − μᵥIᵥ]dt
+      </div>
+      <p>For the stochastic transmission terms, infection flow is represented by a diffusion approximation. For example, with Fₕ = λₕSₕ:</p>
+      <div class="equation">dSₕ = drift(Sₕ)dt − σ√Fₕ dWₕ<br>dEₕ = drift(Eₕ)dt + σ√Fₕ dWₕ</div>
+      <p>The same Brownian increment appears with opposite signs, so stochastic infection transfers people between Sₕ and Eₕ without creating or destroying them. The mosquito infection flow is treated analogously with an independent Brownian motion. The code uses an Euler–Maruyama step and safeguards against negative compartment counts.</p>
+      <p><strong>Important:</strong> This is a diffusion approximation to random infection events. The numerical non-negativity safeguard is a practical approximation; it is not a proof that the continuous SDE remains in the biologically feasible region.</p>
+    </section>
+
+    <section class="panel">
+      <h2>6. How to interpret the experiment</h2>
+      <ol>
+        <li>Set σ = 0 and run the model. This removes the stochastic transmission component.</li>
+        <li>Increase σ and run again with the same seed. Compare the trajectory.</li>
+        <li>Change η to explore seasonal mosquito recruitment.</li>
+        <li>Run Monte Carlo paths to see a range of possible outcomes rather than relying on one path.</li>
+        <li>Repeat with smaller Δt and check whether the qualitative results remain similar.</li>
+      </ol>
+    </section>
+  </main>
+  <footer>STOCH-EPIC · Educational mathematical simulator · GitHub Pages ready</footer>
+  <script src="js/model.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
